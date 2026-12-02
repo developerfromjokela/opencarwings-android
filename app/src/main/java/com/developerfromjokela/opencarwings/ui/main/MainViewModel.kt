@@ -39,7 +39,7 @@ import org.openapitools.client.infrastructure.ApiClient
 import org.openapitools.client.infrastructure.ClientException
 import org.openapitools.client.infrastructure.ServerException
 import org.openapitools.client.models.AccountDetail
-import org.openapitools.client.models.AlertHistoryFull
+import org.openapitools.client.models.AlertHistory
 import org.openapitools.client.models.ApiCommandCreateRequest
 import org.openapitools.client.models.Car
 import org.openapitools.client.models.CarSerializerList
@@ -112,7 +112,7 @@ class MainViewModel(application: OpenCARWINGS, private val preferencesHelper: Pr
     private val _carsState = MutableLiveData<List<CarSerializerList>>()
 
     val accountInfoState = MutableLiveData<AccountDetail>()
-    val notificationsState = MutableLiveData<List<AlertHistoryFull>>()
+    val notificationsState = MutableLiveData<List<AlertHistory>>()
     val firstSocketConnection = MutableLiveData<Boolean>()
     val uiState: LiveData<CarUiState> get() = _uiState
 

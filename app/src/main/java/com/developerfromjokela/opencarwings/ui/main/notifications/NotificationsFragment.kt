@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -17,12 +16,12 @@ import com.developerfromjokela.opencarwings.OpenCARWINGS
 import com.developerfromjokela.opencarwings.R
 import com.developerfromjokela.opencarwings.websocket.WSClient
 import com.developerfromjokela.opencarwings.websocket.WSClientEvent
-import com.squareup.moshi.JsonAdapter
+import org.openapitools.client.models.AlertHistory
 import org.openapitools.client.models.AlertHistoryFull
 
 class NotificationsFragment : Fragment() {
 
-    private var notifications: MutableList<AlertHistoryFull> = mutableListOf()
+    private var notifications: MutableList<AlertHistory> = mutableListOf()
     private var serverReceiver: BroadcastReceiver? = null
     private lateinit var notificationsAdapter: NotificationsRecyclerViewAdapter
 
@@ -72,7 +71,14 @@ class NotificationsFragment : Fragment() {
                                             )
                                         }
                                 }?.let {
-                                    notifications.add(0, it.alert)
+                                    notifications.add(0, AlertHistory(
+                                        it.alert.type,
+                                        it.alert.typeDisplay,
+                                        it.alert.id,
+                                        it.alert.timestamp,
+                                        it.alert.commandId,
+                                        it.alert.additionalData
+                                    ))
                                     notificationsAdapter.notifyDataSetChanged()
                                 }
                             }
@@ -114,7 +120,7 @@ class NotificationsFragment : Fragment() {
 
 
         @JvmStatic
-        fun newInstance(alertHistory: List<AlertHistoryFull>) =
+        fun newInstance(alertHistory: List<AlertHistory>) =
             NotificationsFragment().apply {
                 arguments = Bundle().apply {
                     putString(ARG_NOTIFICATIONS, WSClient.moshi.adapter(NotificationsListWrapper::class.java).toJson(NotificationsListWrapper(alertHistory)))

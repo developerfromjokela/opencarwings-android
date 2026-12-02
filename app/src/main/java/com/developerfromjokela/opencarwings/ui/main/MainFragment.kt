@@ -78,6 +78,7 @@ import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.firebase.messaging.FirebaseMessaging
+import org.openapitools.client.models.AlertHistory
 import org.openapitools.client.models.AlertHistoryFull
 import org.openapitools.client.models.Car
 import org.openapitools.client.models.CarSerializerList
@@ -529,8 +530,17 @@ class MainFragment : Fragment() {
                     }
                 }
                 is WSClientEvent.Alert -> {
-                    val list: MutableList<AlertHistoryFull> = viewModel.notificationsState.value?.toMutableList() ?: mutableListOf()
-                    list.add(0, it.alert)
+                    val list: MutableList<AlertHistory> = viewModel.notificationsState.value?.toMutableList() ?: mutableListOf()
+                    if (it.alert.car?.id == viewModel.uiState.value?.car?.id) {
+                        list.add(0, AlertHistory(
+                            it.alert.type,
+                            it.alert.typeDisplay,
+                            it.alert.id,
+                            it.alert.timestamp,
+                            it.alert.commandId,
+                            it.alert.additionalData
+                        ))
+                    }
                     viewModel.notificationsState.value = list
                     showTopSnackAlert(if (it.alert.car != null) "${it.alert.car.nickname ?: it.alert.car.vin}: ${it.alert.typeDisplay}" else it.alert.typeDisplay, it.alert.additionalData)
                 }
