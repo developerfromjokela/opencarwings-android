@@ -3,9 +3,7 @@
     <string name="app_name">OpenCARWINGS</string>
     <string name="whats_new_content">
         <![CDATA[<ul>
-            <li>Ahora puedes elegir la temperatura deseada al iniciar el aire acondicionado de forma remota</li>
-            <li>Se agregó un mensaje de interrupción de carga cuando se interrumpe la alimentación de CA</li>
-            <li>Anulación manual para las unidades</li>
+            <li>Modelos de visualización 3D para LEAF</li>
         </ul>]]>
     </string>
     <string name="fragment_login">Iniciar sesión</string>

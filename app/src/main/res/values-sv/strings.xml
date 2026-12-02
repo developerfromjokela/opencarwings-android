@@ -164,9 +164,7 @@
     <string name="incomplete_info">ofullständig information</string>
     <string name="app_name">OpenCARWINGS</string>
     <string name="whats_new_content"><![CDATA[<ul>
-            <li>Nu kan du välja önskad temperatur när du startar AC på distans</li>
-            <li>Lade till meddelande om laddningsavbrott när AC-strömmen avbryts</li>
-            <li>Manuell åsidosättning för enheter</li>
+            <li>3D-visualiseringsmodeller för LEAF</li>
         </ul>]]></string>
     <string name="unit_auto">Auto</string>
     <string name="unit_imperial">Imperialsystemet</string>
