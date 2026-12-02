@@ -16,11 +16,11 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:layout_marginTop="5dp"
-        android:layout_marginEnd="8dp"
+        android:layout_marginEnd="3dp"
         android:text="TextView"
         android:textSize="16sp"
         android:textStyle="bold"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/menu_shared_access"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -46,6 +46,16 @@
         app:layout_constraintStart_toStartOf="@+id/txt_vin"
         app:layout_constraintTop_toBottomOf="@+id/txt_vin"
         app:srcCompat="@drawable/signal_0" />
+
+    <ImageView
+        android:id="@+id/menu_shared_access"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginEnd="8dp"
+        app:layout_constraintBottom_toBottomOf="@+id/txt_title"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/txt_title"
+        app:srcCompat="@drawable/ic_shared_access" />
 
     <TextView
         android:id="@+id/operatorName"

@@ -359,7 +359,7 @@ class MainFragment : Fragment() {
                 spinner2.setSelection(state.cars.indexOfFirst { cD -> cD.vin == preferenceHelper.activeCarVin  })
             }
 
-            binding.swipeRefreshHome.isEnabled = !state.isCommandExecuting
+            binding.swipeRefreshHome.isEnabled = !state.isCommandExecuting && state.car?.supportedCommands?.contains(1) == true
             binding.mainContent.visibility = if (state.isFirstTimeLoading) View.INVISIBLE else View.VISIBLE
             binding.initialLoadingProgress.visibility = if (state.isFirstTimeLoading) View.VISIBLE else View.GONE
             binding.swipeRefreshHome.isRefreshing = state.isRefreshing
@@ -427,6 +427,12 @@ class MainFragment : Fragment() {
                 binding.carStatusImage.setImageDrawable(
                     if (layers.isNotEmpty()) LayerDrawable(layers.toTypedArray()) else null
                 )
+            }
+            binding.sharedAccessInfo.visibility = if (state.sharedAccess == null) {View.GONE} else {View.VISIBLE}
+            binding.sharedAccessInfo.text = if (state.sharedAccess?.accessEnd != null) {
+                getString(R.string.shared_access_with_duration, state.sharedAccessEnds)
+            } else {
+                getString(R.string.shared_access)
             }
             binding.rangeAcOn.text = state.rangeAcOn
             binding.rangeAcOff.text = state.rangeAcOff
@@ -840,16 +846,12 @@ class MainFragment : Fragment() {
         }
 
         override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
-            var row: View? = null
-            if (convertView == null) {
-                row = LayoutInflater.from(context)
+            val row = convertView
+                ?: LayoutInflater.from(context)
                     .inflate(
                         R.layout.menu_car, parent,
                         false
                     )
-            } else {
-                row = convertView
-            }
             row?.findViewById<TextView>(R.id.txt_title)?.text = getItem(position)?.car?.nickname
             row?.findViewById<TextView>(R.id.txt_vin)?.text = getItem(position)?.car?.vin
             row?.findViewById<TextView>(R.id.operatorName)?.text = getItem(position)?.car?.carrier ?: ""
@@ -862,6 +864,7 @@ class MainFragment : Fragment() {
                 else -> R.drawable.signal_0
             }
             row?.findViewById<ImageView>(R.id.menu_signal_icon)?.setImageResource(signalDrawable)
+            row?.findViewById<View>(R.id.menu_shared_access)?.visibility = if (getItem(position)?.car?.sharedAccess != null) {View.VISIBLE} else {View.GONE}
             return row!!
         }
     }

@@ -292,6 +292,18 @@
                         tools:text="VIN" />
 
                     <TextView
+                        android:id="@+id/sharedAccessInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:alpha="0.6"
+                        android:visibility="gone"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toEndOf="@id/carModel"
+                        app:layout_constraintStart_toStartOf="parent"
+                        tools:text="Shared Access until xxxx" />
+
+                    <TextView
                         android:id="@+id/odometer"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

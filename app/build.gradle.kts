@@ -33,8 +33,8 @@ android {
         applicationId = "com.developerfromjokela.opencarwings"
         minSdk = 24
         targetSdk = 36
-        versionCode = 17
-        versionName = "1.0.11"
+        versionCode = 18
+        versionName = "1.1"
 
         multiDexEnabled = true
 

@@ -4,9 +4,7 @@
     <string name="whats_new_content">
         <![CDATA[
         <ul>
-            <li>Voit valita haluamasi lämpötilan, kun käynnistät etäilmastoinnin</li>
-            <li>Jos AC-virta katkeaa latauksen aikana, siitä tulee ilmoitus näytölle</li>
-            <li>Yksiköt pystyy valita käsin asetuksista</li>
+            <li>3D malli LEAFeille</li>
         </ul>
         ]]>
     </string>
@@ -179,4 +177,7 @@
     <string name="unit_settings">Yksiköt</string>
     <string name="app_version_format">Sovelluksen versio: %s</string>
     <string name="charging_interrupted">Lataus keskeytynyt</string>
+    <string name="unplugged">Latausjohto kytkemättä</string>
+    <string name="shared_access">Jaettu käyttöoikeus</string>
+    <string name="shared_access_with_duration">Jaettu käyttöoikeus, päättyy %1$s</string>
 </resources>

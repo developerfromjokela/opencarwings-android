@@ -3,9 +3,7 @@
     <string name="telematics_sms" translatable="false">NISSAN_EVIT_TELEMATICS_CENTER</string>
     <string name="whats_new_content">
         <![CDATA[<ul>
-            <li>You can now choose desired temperature, when remotely starting A/C</li>
-            <li>Added Charging Interruption message, when AC power is interrupted</li>
-            <li>Manual override for Units</li>
+            <li>3D visualization models for LEAF</li>
         </ul>]]>
     </string>
     <string name="fragment_login">Sign In</string>
@@ -179,4 +177,7 @@
     <string name="unit_settings">Units</string>
     <string name="app_version_format">App Version: %s</string>
     <string name="charging_interrupted">Charging Interrupted</string>
+    <string name="unplugged">Unplugged</string>
+    <string name="shared_access">Shared Access</string>
+    <string name="shared_access_with_duration">Shared Access until %1$s</string>
 </resources>

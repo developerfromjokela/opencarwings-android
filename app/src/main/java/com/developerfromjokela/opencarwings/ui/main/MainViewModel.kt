@@ -43,11 +43,13 @@ import org.openapitools.client.models.AlertHistory
 import org.openapitools.client.models.ApiCommandCreateRequest
 import org.openapitools.client.models.Car
 import org.openapitools.client.models.CarSerializerList
+import org.openapitools.client.models.SharedAccess
 import org.openapitools.client.models.TokenBlacklist
 import org.openapitools.client.models.TokenMetadataUpdate
 import org.openapitools.client.models.TokenRefresh
 import java.io.IOException
 import java.math.BigDecimal
+import java.text.DecimalFormat
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -100,7 +102,9 @@ data class CarUiState(
     val forceLogout: Boolean = false,
     val sendSmsToNumber: String? = null,
     val signalDrawable: Int? = null,
-    val carrier: String? = null
+    val carrier: String? = null,
+    val sharedAccess: SharedAccess? = null,
+    val sharedAccessEnds: String? = null
 )
 
 // Data class for RecyclerView menu items
@@ -561,6 +565,8 @@ class MainViewModel(application: OpenCARWINGS, private val preferencesHelper: Pr
         val lastUpdated = car.lastConnection?.atZoneSameInstant(ZoneId.systemDefault())
             ?.toLocalDateTime()?.format(dateFormatter)
             ?: "---"
+        val sharedAccessEnds = car.sharedAccess?.accessEnd?.atZoneSameInstant(ZoneId.systemDefault())
+            ?.toLocalDateTime()?.format(dateFormatter)
 
         // Map car color to drawable resource
         val carImageResId = when (car.color?.value) {
@@ -610,9 +616,8 @@ class MainViewModel(application: OpenCARWINGS, private val preferencesHelper: Pr
         val kWhNew = (evInfo.maxGids?.times(80))
         val soh = evInfo.soh?.div(100.0)
         val cap = (soh?.let { kWhNew?.times(it) })?.div(1000.0)
-        val batteryCapacity = String.format("%.2f kWh", cap)
-
-        val soc = String.format("%.1f%%", (evInfo.socDisplay ?: evInfo.soc ?: 0.0))
+        val batteryCapacity = DecimalFormat("0.##").format(cap) + " kWh"
+        val soc = DecimalFormat("0.#").format(evInfo.socDisplay ?: evInfo.soc ?: 0.0) + "%"
 
 
         var carGeneration = "LEAF ZE0"
@@ -690,6 +695,8 @@ class MainViewModel(application: OpenCARWINGS, private val preferencesHelper: Pr
             isPlugActionEnabled = evInfo.pluggedIn ?: false,
             menuItems = getMenuItems(car),
             quickActions = getQuickActions(car),
+            sharedAccess = car.sharedAccess,
+            sharedAccessEnds = sharedAccessEnds,
             error = null
         )
     }
@@ -712,13 +719,14 @@ class MainViewModel(application: OpenCARWINGS, private val preferencesHelper: Pr
         val list = mutableListOf(
             MenuItem(1, R.string.ev_info, null, R.drawable.ic_ev_info),
             MenuItem(2, R.string.location, geocodedLocation, R.drawable.ic_location),
-            MenuItem(5, R.string.timers, if (car.timerCommands.any { it.enabled == true }) application.getString(R.string.timers_active, car.timerCommands.filter { it.enabled == true }.size) else null , R.drawable.ic_timers),
-            MenuItem(3, R.string.notifications, null, R.drawable.ic_notifications),
         )
+        if (car.supportedCommands?.size != 0)
+            list += MenuItem(5, R.string.timers, if (car.timerCommands.any { it.enabled == true }) application.getString(R.string.timers_active, car.timerCommands.filter { it.enabled == true }.size) else null , R.drawable.ic_timers)
         if (car.supportedCommands?.contains(5) == true)
             list += MenuItem(4, R.string.tcu_settings, null, R.drawable.ic_settings)
         if (car.tcuType == Car.TcuType.ficosa2016)
             list += MenuItem(6, R.string.veh_health, null, R.drawable.ic_veh_health)
+        list += MenuItem(3, R.string.notifications, null, R.drawable.ic_notifications)
         return list
     }
 

@@ -25,7 +25,7 @@ class PlugQuickAction(callback: (commandId: Int, data:Map<String, Any>?) -> Bool
                 dlg.cancel()
             }
             .setTitle(R.string.charging_cable)
-            .setMessage(if (getStateFromCarData()) R.string.plugged_in else android.R.string.no).show()
+            .setMessage(if (getStateFromCarData()) R.string.plugged_in else R.string.unplugged).show()
     }
 
     override fun getStateFromCarData(): Boolean {
