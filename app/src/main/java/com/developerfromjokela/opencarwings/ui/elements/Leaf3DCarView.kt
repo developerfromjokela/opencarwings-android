@@ -1,9 +1,14 @@
 package com.developerfromjokela.opencarwings.ui.elements
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,6 +18,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.google.android.filament.LightManager
 import com.google.android.filament.Material
@@ -420,6 +426,13 @@ fun Leaf3DCarView(
         label = "ze1ChargeDoorSequence"
     )
 
+    val carYawDeg by animateFloatAsState(
+        targetValue = if (isReverse) 220f else 40f,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "carYaw"
+    )
+    var modelNodeRef by remember(modelAssetPath) { mutableStateOf<ModelNode?>(null) }
+
     val baseEnvironment = rememberEnvironment(environmentLoader, isOpaque = false)
     val environment = remember(baseEnvironment) {
         baseEnvironment.apply { indirectLight?.intensity = 14_500f }
@@ -427,6 +440,7 @@ fun Leaf3DCarView(
     val mainLightNode = rememberMainLightNode(engine) {
         intensity = 28_000f
         lightDirection = Direction(-0.32f, -0.78f, -0.54f)
+        isShadowCaster = true
     }
     val fillLightNode = rememberFillLightNode(engine) {
         intensity = 11_000f
@@ -579,6 +593,16 @@ fun Leaf3DCarView(
                 else -> it.setEmissiveHdr(0.12f, 0.46f, 1.0f, 14.0f)
             }
         }
+
+        view.antiAliasing = FilamentView.AntiAliasing.FXAA
+        view.multiSampleAntiAliasingOptions = view.multiSampleAntiAliasingOptions.apply {
+            enabled = true
+            sampleCount = 4
+        }
+        view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply { enabled = false }
+        view.renderQuality = view.renderQuality.apply {
+            hdrColorBuffer = FilamentView.QualityLevel.HIGH
+        }
         renderInvalidator.requestRender()
     }
 
@@ -597,9 +621,9 @@ fun Leaf3DCarView(
         } else {
             while (true) {
                 blinkOn = true
-                delay(550L)
+                delay(1000L)
                 blinkOn = false
-                delay(450L)
+                delay(1000L)
             }
         }
     }
@@ -645,159 +669,181 @@ fun Leaf3DCarView(
         renderInvalidator.requestRender()
     }
 
+    LaunchedEffect(modelNodeRef, carYawDeg) {
+        modelNodeRef?.rotation = Rotation(x = 0f, y = carYawDeg, z = 0f)
+        renderInvalidator.requestRender()
+    }
+
     val wheelAnimActive = rig != null && (isMoving || abs(wheelSpeedDegPerSec) > 0.5f)
-
-    SceneView(
-        modifier = modifier.fillMaxSize(),
-        engine = engine,
-        view = view,
-        modelLoader = modelLoader,
-        environmentLoader = environmentLoader,
-        renderInvalidator = renderInvalidator,
-        isOpaque = false,
-        autoCenterContent = true,
-        autoFitContent = false,
-        disallowParentIntercept = true,
-        environment = environment,
-        mainLightNode = mainLightNode,
-        fillLightNode = fillLightNode,
-        cameraManipulator = cameraManipulator,
-        onGestureListener = rememberOnGestureListener(
-            onDoubleTap = { _, _ -> cameraResetKey++ }
-        ),
-        onAnimationFrame = if (wheelAnimActive) {
-            { frameTimeNanos ->
-                val dt = if (lastWheelTickNanos == 0L) {
-                    0f
-                } else {
-                    ((frameTimeNanos - lastWheelTickNanos) / 1_000_000_000.0)
-                        .toFloat()
-                        .coerceIn(0f, 0.05f)
+    Box(modifier = modifier.fillMaxSize()) {
+        SceneView(
+            modifier = modifier.fillMaxSize(),
+            engine = engine,
+            view = view,
+            modelLoader = modelLoader,
+            environmentLoader = environmentLoader,
+            renderInvalidator = renderInvalidator,
+            isOpaque = false,
+            autoCenterContent = true,
+            autoFitContent = false,
+            disallowParentIntercept = true,
+            environment = environment,
+            mainLightNode = mainLightNode,
+            fillLightNode = fillLightNode,
+            cameraManipulator = cameraManipulator,
+            onGestureListener = rememberOnGestureListener(
+                onDoubleTap = { _, _ -> cameraResetKey++ }
+            ),
+            onAnimationFrame = if (wheelAnimActive) {
+                { frameTimeNanos ->
+                    val dt = if (lastWheelTickNanos == 0L) {
+                        0f
+                    } else {
+                        ((frameTimeNanos - lastWheelTickNanos) / 1_000_000_000.0)
+                            .toFloat()
+                            .coerceIn(0f, 0.05f)
+                    }
+                    lastWheelTickNanos = frameTimeNanos
+    
+                    val targetSpeed = when {
+                        !isMoving -> 0f
+                        isReverse -> -480f
+                        else -> 540f
+                    }
+                    val maxDelta = 960f * dt
+                    val diff = targetSpeed - wheelSpeedDegPerSec
+                    wheelSpeedDegPerSec = when {
+                        abs(diff) <= maxDelta -> targetSpeed
+                        diff > 0f -> wheelSpeedDegPerSec + maxDelta
+                        else -> wheelSpeedDegPerSec - maxDelta
+                    }
+    
+                    if (abs(wheelSpeedDegPerSec) > 0.1f && dt > 0f) {
+                        wheelAngleDeg = (wheelAngleDeg + wheelSpeedDegPerSec * dt) % 360f
+                        val rot = Rotation(x = wheelAngleDeg, y = 0f, z = 0f)
+                        rig?.wheelNodes?.forEach { it.rotation = rot }
+                    }
                 }
-                lastWheelTickNanos = frameTimeNanos
-
-                val targetSpeed = when {
-                    !isMoving -> 0f
-                    isReverse -> -480f
-                    else -> 540f
-                }
-                val maxDelta = 960f * dt
-                val diff = targetSpeed - wheelSpeedDegPerSec
-                wheelSpeedDegPerSec = when {
-                    abs(diff) <= maxDelta -> targetSpeed
-                    diff > 0f -> wheelSpeedDegPerSec + maxDelta
-                    else -> wheelSpeedDegPerSec - maxDelta
-                }
-
-                if (abs(wheelSpeedDegPerSec) > 0.1f && dt > 0f) {
-                    wheelAngleDeg = (wheelAngleDeg + wheelSpeedDegPerSec * dt) % 360f
-                    val rot = Rotation(x = wheelAngleDeg, y = 0f, z = 0f)
-                    rig?.wheelNodes?.forEach { it.rotation = rot }
+            } else {
+                null
+            }
+        ) {
+            val lampActiveForRim = isHeadlightsOn || isMoving
+            // Front & side studio rim lights so clearcoat body curves, charge bay, and wheels pop cleanly
+            LightNode(
+                type = LightManager.Type.DIRECTIONAL,
+                intensity = if (lampActiveForRim) 7_500f else 10_000f,
+                color = Color(0.96f, 0.98f, 1.0f, 1.0f),
+                direction = Direction(0.18f, -0.22f, -0.95f)
+            )
+            LightNode(
+                type = LightManager.Type.DIRECTIONAL,
+                intensity = if (lampActiveForRim) 4_200f else 5_500f,
+                color = Color(0.92f, 0.95f, 1.0f, 1.0f),
+                direction = Direction(0.70f, -0.25f, -0.65f)
+            )
+    
+            modelInstance?.let { instance ->
+                val lampLightsActive = isHeadlightsOn || isMoving
+                ModelNode(
+                    modelInstance = instance,
+                    autoAnimate = false,
+                    scaleToUnits = 1.25f,
+                    centerOrigin = Position(x = 0f, y = 0f, z = 0f),
+                    rotation = Rotation(x = 0f, y = 40f, z = 0f),
+                    apply = {
+                        val handles = extractRigHandles(this)
+                        handles.plugAcNode?.isVisible = false
+                        handles.plugDcNode?.isVisible = false
+                        rig = handles
+                        modelNodeRef = this
+                    }
+                ) {
+                    // Directional Spot lights aimed strictly outward along each lamp's optical axis
+                    // so illumination hits adjacent bumper/grille surfaces without leaking inside cabin/tires
+                    LightNode(
+                        type = LightManager.Type.SPOT,
+                        intensity = if (lampLightsActive) 16_000f else 0f,
+                        position = if (isZe0) Position(
+                            x = -0.66f,
+                            y = 0.85f,
+                            z = 1.75f
+                        ) else Position(x = -0.68f, y = 0.72f, z = 1.98f),
+                        direction = Direction(x = 0.16f, y = -0.45f, z = 0.88f),
+                        color = Color(0.88f, 0.95f, 1.0f, 1.0f),
+                        apply = {
+                            falloff(0.48f)
+                            spotLightCone(0.45f, 1.15f)
+                        }
+                    )
+                    LightNode(
+                        type = LightManager.Type.SPOT,
+                        intensity = if (lampLightsActive) 16_000f else 0f,
+                        position = if (isZe0) Position(x = 0.66f, y = 0.85f, z = 1.75f) else Position(x = 0.68f, y = 0.72f, z = 1.98f),
+                        direction = Direction(x = -0.16f, y = -0.45f, z = 0.88f),
+                        color = Color(0.88f, 0.95f, 1.0f, 1.0f),
+                        apply = {
+                            falloff(0.48f)
+                            spotLightCone(0.45f, 1.15f)
+                        }
+                    )
+                    LightNode(
+                        type = LightManager.Type.SPOT,
+                        intensity = if (lampLightsActive) 11_000f else 0f,
+                        position = if (isZe0) Position(x = -0.73f, y = 0.40f, z = 1.96f) else Position(x = -0.72f, y = 0.37f, z = 1.94f),
+                        direction = Direction(x = -0.08f, y = -0.35f, z = 0.93f),
+                        color = Color(1.0f, 0.74f, 0.34f, 1.0f),
+                        apply = {
+                            falloff(0.35f)
+                            spotLightCone(0.45f, 1.15f)
+                        }
+                    )
+                    LightNode(
+                        type = LightManager.Type.SPOT,
+                        intensity = if (lampLightsActive) 11_000f else 0f,
+                        position = if (isZe0) Position(x = 0.73f, y = 0.40f, z = 1.96f) else Position(x = 0.72f, y = 0.37f, z = 1.94f),
+                        direction = Direction(x = 0.08f, y = -0.35f, z = 0.93f),
+                        color = Color(1.0f, 0.74f, 0.34f, 1.0f),
+                        apply = {
+                            falloff(0.35f)
+                            spotLightCone(0.45f, 1.15f)
+                        }
+                    )
+                    LightNode(
+                        type = LightManager.Type.SPOT,
+                        intensity = if (lampLightsActive) 12_000f else 0f,
+                        position = if (isZe0) Position(x = -0.68f, y = 1.16f, z = -1.72f) else Position(x = -0.78f, y = 1.02f, z = -1.96f),
+                        direction = Direction(x = -0.12f, y = -0.62f, z = -0.77f),
+                        color = Color(1.0f, 0.045f, 0.008f, 1.0f),
+                        apply = {
+                            falloff(0.38f)
+                            spotLightCone(0.40f, 1.05f)
+                        }
+                    )
+                    LightNode(
+                        type = LightManager.Type.SPOT,
+                        intensity = if (lampLightsActive) 12_000f else 0f,
+                        position = if (isZe0) Position(x = 0.68f, y = 1.16f, z = -1.72f) else Position(x = 0.78f, y = 1.02f, z = -1.96f),
+                        direction = Direction(x = 0.12f, y = -0.62f, z = -0.77f),
+                        color = Color(1.0f, 0.045f, 0.008f, 1.0f),
+                        apply = {
+                            falloff(0.38f)
+                            spotLightCone(0.40f, 1.05f)
+                        }
+                    )
                 }
             }
-        } else {
-            null
         }
-    ) {
-        val lampActiveForRim = isHeadlightsOn || isMoving
-        // Front & side studio rim lights so clearcoat body curves, charge bay, and wheels pop cleanly
-        LightNode(
-            type = LightManager.Type.DIRECTIONAL,
-            intensity = if (lampActiveForRim) 7_500f else 10_000f,
-            color = Color(0.96f, 0.98f, 1.0f, 1.0f),
-            direction = Direction(0.18f, -0.22f, -0.95f)
-        )
-        LightNode(
-            type = LightManager.Type.DIRECTIONAL,
-            intensity = if (lampActiveForRim) 4_200f else 5_500f,
-            color = Color(0.92f, 0.95f, 1.0f, 1.0f),
-            direction = Direction(0.70f, -0.25f, -0.65f)
-        )
-
-        modelInstance?.let { instance ->
-            val lampLightsActive = isHeadlightsOn || isMoving
-            ModelNode(
-                modelInstance = instance,
-                autoAnimate = false,
-                scaleToUnits = 1.45f,
-                centerOrigin = Position(x = 0f, y = 0f, z = 0f),
-                rotation = Rotation(x = 0f, y = 40f, z = 0f),
-                apply = {
-                    val handles = extractRigHandles(this)
-                    handles.plugAcNode?.isVisible = false
-                    handles.plugDcNode?.isVisible = false
-                    rig = handles
-                }
-            ) {
-                // Directional Spot lights aimed strictly outward along each lamp's optical axis
-                // so illumination hits adjacent bumper/grille surfaces without leaking inside cabin/tires
-                LightNode(
-                    type = LightManager.Type.SPOT,
-                    intensity = if (lampLightsActive) 16_000f else 0f,
-                    position = if (isZe0) Position(x = -0.66f, y = 0.85f, z = 1.75f) else Position(x = -0.68f, y = 0.72f, z = 1.98f),
-                    direction = Direction(x = 0.16f, y = -0.45f, z = 0.88f),
-                    color = Color(0.88f, 0.95f, 1.0f, 1.0f),
-                    apply = {
-                        falloff(0.48f)
-                        spotLightCone(0.45f, 1.15f)
-                    }
-                )
-                LightNode(
-                    type = LightManager.Type.SPOT,
-                    intensity = if (lampLightsActive) 16_000f else 0f,
-                    position = if (isZe0) Position(x = 0.66f, y = 0.85f, z = 1.75f) else Position(x = 0.68f, y = 0.72f, z = 1.98f),
-                    direction = Direction(x = -0.16f, y = -0.45f, z = 0.88f),
-                    color = Color(0.88f, 0.95f, 1.0f, 1.0f),
-                    apply = {
-                        falloff(0.48f)
-                        spotLightCone(0.45f, 1.15f)
-                    }
-                )
-                LightNode(
-                    type = LightManager.Type.SPOT,
-                    intensity = if (lampLightsActive) 11_000f else 0f,
-                    position = if (isZe0) Position(x = -0.73f, y = 0.40f, z = 1.96f) else Position(x = -0.72f, y = 0.37f, z = 1.94f),
-                    direction = Direction(x = -0.08f, y = -0.35f, z = 0.93f),
-                    color = Color(1.0f, 0.74f, 0.34f, 1.0f),
-                    apply = {
-                        falloff(0.35f)
-                        spotLightCone(0.45f, 1.15f)
-                    }
-                )
-                LightNode(
-                    type = LightManager.Type.SPOT,
-                    intensity = if (lampLightsActive) 11_000f else 0f,
-                    position = if (isZe0) Position(x = 0.73f, y = 0.40f, z = 1.96f) else Position(x = 0.72f, y = 0.37f, z = 1.94f),
-                    direction = Direction(x = 0.08f, y = -0.35f, z = 0.93f),
-                    color = Color(1.0f, 0.74f, 0.34f, 1.0f),
-                    apply = {
-                        falloff(0.35f)
-                        spotLightCone(0.45f, 1.15f)
-                    }
-                )
-                LightNode(
-                    type = LightManager.Type.SPOT,
-                    intensity = if (lampLightsActive) 12_000f else 0f,
-                    position = if (isZe0) Position(x = -0.68f, y = 1.16f, z = -1.72f) else Position(x = -0.78f, y = 1.02f, z = -1.96f),
-                    direction = Direction(x = -0.12f, y = -0.62f, z = -0.77f),
-                    color = Color(1.0f, 0.045f, 0.008f, 1.0f),
-                    apply = {
-                        falloff(0.38f)
-                        spotLightCone(0.40f, 1.05f)
-                    }
-                )
-                LightNode(
-                    type = LightManager.Type.SPOT,
-                    intensity = if (lampLightsActive) 12_000f else 0f,
-                    position = if (isZe0) Position(x = 0.68f, y = 1.16f, z = -1.72f) else Position(x = 0.78f, y = 1.02f, z = -1.96f),
-                    direction = Direction(x = 0.12f, y = -0.62f, z = -0.77f),
-                    color = Color(1.0f, 0.045f, 0.008f, 1.0f),
-                    apply = {
-                        falloff(0.38f)
-                        spotLightCone(0.40f, 1.05f)
-                    }
-                )
-            }
+        // Show progress indicator while renderer initializes
+        AnimatedVisibility(
+            visible = rig == null,
+            modifier = Modifier.align(Alignment.Center),
+            exit = fadeOut()
+        ) {
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
         }
     }
 }
