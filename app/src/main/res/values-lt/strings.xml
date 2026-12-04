@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OpenCARWINGS</string>
-    <string name="whats_new_content"><![CDATA[<ul>
-    <li>Nuotoliniu būdu įjungiant salono klimato kontrolę dabar galima pasirinkti norimą temperatūrą</li>
-    <li>Pridėtas pranešimas apie nutrūkusį įkrovimą, kai dingsta kintamosios srovės maitinimas</li>
-    <li>Pridėtas rankinis matavimo vienetų pasirinkimas</li>
-</ul>]]></string>
+    <string name="whats_new_content"><![CDATA[<ul>\n \u0020 \u0020<li>„Nissan Leaf“ 3D vizualizacijos modeliai</li>\n</ul>]]></string>
     <string name="fragment_login">Prisijungimas</string>
     <string name="prompt_username">Naudotojo vardas</string>
     <string name="prompt_password">Slaptažodis</string>
@@ -174,4 +170,7 @@
     <string name="unit_settings">Matavimo vienetai</string>
     <string name="app_version_format">Programėlės versija: %s</string>
     <string name="charging_interrupted">Įkrovimas nutrūko</string>
+    <string name="unplugged">Atjungtas</string>
+    <string name="shared_access">Bendrinama prieiga</string>
+    <string name="shared_access_with_duration">Bendrinama prieiga iki %1$s</string>
 </resources>
