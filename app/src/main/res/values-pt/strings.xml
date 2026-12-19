@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OpenCARWINGS</string>
-    <string name="whats_new_content"><![CDATA[<ul>
-            <li>Agora pode escolher a temperatura, quando inicia remotamente o A/C</li>
-            <li>Adicionada mensagem de Interrupção de Carregamente, quando a alimentação AC é interrompida</li>
-            <li>Definição manual das Unidades</li>
-        </ul>]]></string>
+    <string name="whats_new_content"><![CDATA[<ul>\n \u0020 \u0020 \u0020 \u0020 \u0020 \u0020<li>Agora pode escolher a temperatura, quando inicia remotamente o A/C</li>\n \u0020 \u0020 \u0020 \u0020 \u0020 \u0020<li>Adicionada mensagem de Interrupção de Carregamente, quando a alimentação AC é interrompida</li>\n \u0020 \u0020 \u0020 \u0020 \u0020 \u0020<li>Definição manual das Unidades</li>\n \u0020 \u0020 \u0020 \u0020</ul>]]></string>
     <string name="fragment_login">Iniciar sessão</string>
     <string name="prompt_username">Nome de utilizador</string>
     <string name="prompt_password">Palavra-passe</string>
