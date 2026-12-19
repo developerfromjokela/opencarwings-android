@@ -163,11 +163,7 @@
     <string name="app_version_format">Версия приложения: %s</string>
     <string name="charging_interrupted">Прерванная зарядка</string>
     <string name="app_name">OpenCARWINGS</string>
-    <string name="whats_new_content"><![CDATA[<ul>
-            <li>Теперь при дистанционном включении кондиционера можно выбрать желаемую температуру.</li>
-            <li>Добавлено сообщение о прерывании зарядки при отключении питания от сети переменного тока</li>
-            <li>Ручное управление для устройств</li>
-        </ul>]]></string>
+    <string name="whats_new_content"><![CDATA[<ul>\n \u0020 \u0020 \u0020 \u0020 \u0020 \u0020<li>Теперь при дистанционном включении кондиционера можно выбрать желаемую температуру.</li>\n \u0020 \u0020 \u0020 \u0020 \u0020 \u0020<li>Добавлено сообщение о прерывании зарядки при отключении питания от сети переменного тока</li>\n \u0020 \u0020 \u0020 \u0020 \u0020 \u0020<li>Ручное управление для устройств</li>\n \u0020 \u0020 \u0020 \u0020</ul>]]></string>
     <string name="start">Старт</string>
     <string name="stop">Стоп</string>
     <string name="ac_lbl">кондиционер</string>
