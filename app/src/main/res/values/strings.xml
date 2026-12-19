@@ -3,7 +3,7 @@
     <string name="telematics_sms" translatable="false">NISSAN_EVIT_TELEMATICS_CENTER</string>
     <string name="whats_new_content">
         <![CDATA[<ul>
-            <li>3D visualization models for LEAF</li>
+            <li>Small fixes in 3D visualization models for LEAF</li>
         </ul>]]>
     </string>
     <string name="fragment_login">Sign In</string>

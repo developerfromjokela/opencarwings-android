@@ -3,7 +3,7 @@
     <string name="app_name">OpenCARWINGS</string>
     <string name="whats_new_content">
         <![CDATA[<ul>
-            <li>Modelos de visualización 3D para LEAF</li>
+            <li>Pequeños ajustes en los modelos de visualización 3D para LEAF</li>
         </ul>]]>
     </string>
     <string name="fragment_login">Iniciar sesión</string>

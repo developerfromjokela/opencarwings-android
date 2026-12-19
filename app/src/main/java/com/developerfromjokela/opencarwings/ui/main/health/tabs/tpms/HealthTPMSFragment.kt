@@ -5,26 +5,24 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
-import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import com.developerfromjokela.opencarwings.MainActivity
 import com.developerfromjokela.opencarwings.OpenCARWINGS
 import com.developerfromjokela.opencarwings.R
-import com.developerfromjokela.opencarwings.ui.elements.Leaf3DTopDownCarView
+import com.developerfromjokela.opencarwings.ui.elements.Leaf3DPose
 import com.developerfromjokela.opencarwings.ui.main.Vehicle3DModel
 import com.developerfromjokela.opencarwings.ui.main.resolveVehicle3DModel
 import com.developerfromjokela.opencarwings.utils.LocaleUnitUtils
 import com.developerfromjokela.opencarwings.websocket.WSClient
 import com.developerfromjokela.opencarwings.websocket.WSClientEvent
-import org.maplibre.android.style.expressions.Expression.NumberFormatOption.locale
 import org.openapitools.client.models.Car
 import org.openapitools.client.models.VehicleHealthInfo
 import java.text.DecimalFormat
@@ -32,7 +30,6 @@ import java.text.DecimalFormatSymbols
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Calendar
 
 
 class HealthTPMSFragment : Fragment() {
@@ -98,22 +95,12 @@ class HealthTPMSFragment : Fragment() {
         tpmsLight = view.findViewById(R.id.tpmsWarnIcon)
         carOverlay = view.findViewById(R.id.carOverlay)
         carOverlayCompose = view.findViewById(R.id.carOverlayCompose)
+        carOverlayCompose.setOnTouchListener { _, _ -> true }
         return view
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        carOverlayCompose.setContent {
-            val activeModel = modelAssetState.value
-            if (activeModel != null) {
-                key(activeModel) {
-                    Leaf3DTopDownCarView(
-                        carColor = carColorState.value,
-                        modelAssetPath = activeModel
-                    )
-                }
-            }
-        }
         updateUIState()
     }
 
@@ -164,11 +151,27 @@ class HealthTPMSFragment : Fragment() {
 
             carImageResId?.let { carOverlay.setImageResource(it) }
         }
+        attachCar()
     }
 
+    private fun attachCar() {
+        val asset = modelAsset ?: return
+        val host = (requireActivity() as MainActivity).leaf3DHost
+        host.carState = host.carState.copy(
+            modelAssetPath = asset,
+            carColor = color
+        )
+        val slot = carOverlayCompose.parent as? ViewGroup ?: return
+        slot.isClickable = false
+        slot.isFocusable = false
+        slot.setOnTouchListener { _, _ ->  true}
+        host.claim(slot, "tpms", Leaf3DPose.TopDown)
+        carOverlayCompose.visibility = View.GONE
+    }
 
     override fun onResume() {
         super.onResume()
+        attachCar()
         serverReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.hasExtra("type")) {

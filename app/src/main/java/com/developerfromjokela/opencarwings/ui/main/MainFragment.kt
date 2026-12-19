@@ -1,9 +1,5 @@
 package com.developerfromjokela.opencarwings.ui.main
 
-import com.developerfromjokela.opencarwings.ui.elements.Leaf3DCarView
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.livedata.observeAsState
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.DialogInterface
@@ -51,6 +47,8 @@ import com.developerfromjokela.opencarwings.MainActivity
 import com.developerfromjokela.opencarwings.OpenCARWINGS
 import com.developerfromjokela.opencarwings.R
 import com.developerfromjokela.opencarwings.databinding.FragmentMainBinding
+import com.developerfromjokela.opencarwings.ui.elements.Leaf3DCarState
+import com.developerfromjokela.opencarwings.ui.elements.Leaf3DPose
 import com.developerfromjokela.opencarwings.ui.elements.quickactions.adapters.QuickActionsAdapter
 import com.developerfromjokela.opencarwings.ui.main.evinfo.EVInfoFragment.Companion.ARG_EVINFO
 import com.developerfromjokela.opencarwings.ui.main.health.HealthFragment.Companion.ARG_COLOR
@@ -101,6 +99,8 @@ class MainFragment : Fragment() {
 
     private var topMargin = 0
 
+    private var scrollToTopOnReturn = false
+
     companion object {
         private val tempDecimal = DecimalFormat("0.##")
     }
@@ -129,7 +129,7 @@ class MainFragment : Fragment() {
 
     private fun applyCarRenderFrameLayout(isZE1: Boolean) {
         val frameLp = binding.carStatusRenderFrame.layoutParams as? ViewGroup.MarginLayoutParams
-        val targetHeightPx = dpToPx(if (isZE1) 250 else 150)
+        val targetHeightPx = dpToPx(if (isZE1) 200 else 150)
         val targetFrameTopPx = dpToPx(if (isZE1) 2 else 32)
         if (frameLp != null && (frameLp.height != targetHeightPx || frameLp.topMargin != targetFrameTopPx)) {
             frameLp.height = targetHeightPx
@@ -144,42 +144,13 @@ class MainFragment : Fragment() {
                 icon.layoutParams = iconLp
             }
         }
-        binding.carComposeView.visibility = if (isZE1) View.VISIBLE else View.GONE
+        binding.carComposeView.visibility = View.GONE
         binding.carStatusImage.visibility = if (isZE1) View.GONE else View.VISIBLE
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.carComposeView.visibility = View.GONE
-        binding.carComposeView.setContent {
-            val uiState by viewModel.uiState.observeAsState()
-            val state = uiState ?: return@setContent
-            val modelAsset = state.car?.let { resolveVehicle3DModel(it).assetPath }
-            if (modelAsset != null) {
-                key(modelAsset) {
-                    val socPercent = (state.car.evInfo.socDisplay ?: state.car.evInfo.soc)?.toFloat()
-                        ?: ((state.activeSegments / 12f) * 100f)
-                    val isChargeTimerActive = state.car.timerCommands.any {
-                        it.enabled == true && it.commandType == 2
-                    }
-                    Leaf3DCarView(
-                        carColor = state.car.color?.value,
-                        modelAssetPath = modelAsset,
-                        isPluggedIn = state.isPluggedIn,
-                        isCharging = state.isCharging,
-                        isQuickCharging = state.isQuickCharging,
-                        isChargingInterrupted = state.isChargingInterrupted,
-                        isMoving = state.carGear != 0,
-                        isReverse = state.carGear == 2,
-                        isHeadlightsOn = state.isRunning,
-                        batterySocPercent = socPercent,
-                        isClimateOn = state.isAcOn && !state.isRunning,
-                        isChargeTimerActive = isChargeTimerActive
-                    )
-                }
-            }
-        }
 
         val menuHost: MenuHost = requireActivity()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -256,6 +227,7 @@ class MainFragment : Fragment() {
                     })
                 }
                 if (item.id == 6) {
+                    scrollToTopOnReturn = true
                     findNavController().navigate(R.id.action_mainFragment_to_HealthFragment, Bundle().apply {
                         val currentCar = viewModel.uiState.value?.car
                         val model3d = currentCar?.let { resolveVehicle3DModel(it) } ?: Vehicle3DModel.NONE
@@ -370,6 +342,33 @@ class MainFragment : Fragment() {
 
             val use3D = state.car?.let { resolveVehicle3DModel(it).assetPath } != null
             applyCarRenderFrameLayout(use3D)
+
+            val host = (requireActivity() as MainActivity).leaf3DHost
+            val modelAsset = state.car?.let { resolveVehicle3DModel(it).assetPath }
+            if (modelAsset != null && state.car != null) {
+                val socPercent = (state.car.evInfo.socDisplay ?: state.car.evInfo.soc)?.toFloat()
+                    ?: ((state.activeSegments / 12f) * 100f)
+                val isChargeTimerActive = state.car.timerCommands.any {
+                    it.enabled == true && it.commandType == 2
+                }
+                host.carState = Leaf3DCarState(
+                    modelAssetPath = modelAsset,
+                    carColor = state.car.color?.value,
+                    isPluggedIn = state.isPluggedIn,
+                    isCharging = state.isCharging,
+                    isQuickCharging = state.isQuickCharging,
+                    isChargingInterrupted = state.isChargingInterrupted,
+                    isMoving = state.carGear != 0,
+                    isReverse = state.carGear == 2,
+                    isHeadlightsOn = state.isRunning,
+                    batterySocPercent = socPercent,
+                    isClimateOn = state.isAcOn && !state.isRunning,
+                    isChargeTimerActive = isChargeTimerActive
+                )
+                host.claim(binding.carStatusRenderFrame, "home", Leaf3DPose.Status, interactive = true)
+            } else if (host.owner == "home") {
+                host.release()
+            }
 
             if (!use3D) {
 
@@ -620,6 +619,17 @@ class MainFragment : Fragment() {
         }, 500)
     }
 
+    private fun scrollHomeToTop() {
+        val scroll = _binding?.mainContent ?: return
+        scroll.isSmoothScrollingEnabled = false
+        scroll.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        scroll.scrollTo(0, 0)
+        scroll.post {
+            scroll.scrollTo(0, 0)
+            scroll.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        }
+    }
+
     // Helper to resolve theme attribute colors with fallback
     private fun getColorAttr(attr: Int, fallback: Int): Int {
         val typedArray = requireContext().theme.obtainStyledAttributes(intArrayOf(attr))
@@ -630,6 +640,16 @@ class MainFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        if (scrollToTopOnReturn) {
+            scrollToTopOnReturn = false
+            scrollHomeToTop()
+        }
+        viewModel.uiState.value?.car?.let { car ->
+            resolveVehicle3DModel(car).assetPath?.let {
+                (requireActivity() as MainActivity).leaf3DHost
+                    .claim(binding.carStatusRenderFrame, "home", Leaf3DPose.Status, interactive = true)
+            }
+        }
         viewModel.resetReconnectionAttempts()
         if (viewModel.uiState.value?.isFirstTimeLoading == false)
             viewModel.refreshCurrentCarInfo()

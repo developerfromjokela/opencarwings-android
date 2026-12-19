@@ -164,7 +164,7 @@
     <string name="incomplete_info">ofullständig information</string>
     <string name="app_name">OpenCARWINGS</string>
     <string name="whats_new_content"><![CDATA[<ul>
-            <li>3D-visualiseringsmodeller för LEAF</li>
+            <li>Små justeringar i 3D-visualiseringsmodeller för LEAF</li>
         </ul>]]></string>
     <string name="unit_auto">Auto</string>
     <string name="unit_imperial">Imperialsystemet</string>

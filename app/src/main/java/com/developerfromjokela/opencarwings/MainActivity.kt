@@ -20,6 +20,7 @@ import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.NavigationUI
+import com.developerfromjokela.opencarwings.ui.elements.Leaf3DHost
 import com.developerfromjokela.opencarwings.utils.UpdateUtils.isAppUpToDate
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.color.DynamicColors
@@ -32,6 +33,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navController: NavController
 
     private var topMargin = 0
+
+    val leaf3DHost by lazy { Leaf3DHost(this) }
 
     private val listener = NavController.OnDestinationChangedListener { controller, destination, arguments ->
         findViewById<Spinner>(R.id.spinner_toolbar).visibility = if (destination.id == R.id.mainFragment) View.VISIBLE else View.GONE
