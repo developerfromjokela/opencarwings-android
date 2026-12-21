@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,6 +73,31 @@ import kotlin.math.tan
 
 enum class Leaf3DPose { Status, TopDown }
 
+enum class TurnSignalPattern(
+    val flashCount: Int,
+    val riseMs: Int,
+    val onHoldMs: Long,
+    val fallMs: Int,
+    val gapMs: Long
+) {
+    LOCK(flashCount = 2, riseMs = 45, onHoldMs = 240L, fallMs = 115, gapMs = 170L),
+    UNLOCK(flashCount = 1, riseMs = 55, onHoldMs = 340L, fallMs = 150, gapMs = 0L)
+}
+
+data class TurnSignalTrigger(
+    val pattern: TurnSignalPattern,
+    val id: Long
+)
+
+internal const val ALERT_DOOR_UNLOCK = 12
+internal const val ALERT_DOOR_LOCK = 13
+
+internal fun resolveTurnSignalPatternForAlert(alertType: Int): TurnSignalPattern? = when (alertType) {
+    ALERT_DOOR_UNLOCK -> TurnSignalPattern.UNLOCK
+    ALERT_DOOR_LOCK -> TurnSignalPattern.LOCK
+    else -> null
+}
+
 data class Leaf3DCarState(
     val modelAssetPath: String = "models/ze1.glb",
     val carColor: String? = null,
@@ -95,8 +122,15 @@ class Leaf3DHost(activity: ComponentActivity) {
     var pose by mutableStateOf(Leaf3DPose.Status)
     var carState by mutableStateOf(Leaf3DCarState())
     var interactionEnabled by mutableStateOf(false)
+    private var turnSignalSeq = 0L
+    var turnSignalTrigger by mutableStateOf<TurnSignalTrigger?>(null)
     var owner: String? = null
         private set
+
+    fun flashHazards(pattern: TurnSignalPattern = TurnSignalPattern.LOCK) {
+        if (owner == null) return
+        turnSignalTrigger = TurnSignalTrigger(pattern = pattern, id = ++turnSignalSeq)
+    }
 
     val composeView: ComposeView = ComposeView(activity).apply {
         isClickable = false
@@ -386,10 +420,15 @@ private fun Leaf3DScene(host: Leaf3DHost, interactionEnabled: Boolean = host.int
         renderInvalidator.requestRender()
     }
 
+    var turnSignalIntensity by remember { mutableFloatStateOf(0f) }
+    var lastPlayedTriggerId by remember { mutableLongStateOf(0L) }
+    val turnSignalActive = turnSignalIntensity > 0.01f
+
     LaunchedEffect(
         rig,
         state.carColor,
         state.lightsActive,
+        turnSignalActive,
         state.isMoving,
         state.isCharging,
         state.isQuickCharging,
@@ -411,11 +450,19 @@ private fun Leaf3DScene(host: Leaf3DHost, interactionEnabled: Boolean = host.int
             enabled = true
             blendMode = FilamentView.BloomOptions.BlendMode.ADD
             quality = FilamentView.QualityLevel.MEDIUM
-            levels = if (lightsActive) 5 else 4
+            levels = 5
             resolution = 480
             threshold = true
             highlight = 140.0f
             strength = when {
+                turnSignalActive -> maxOf(
+                    when {
+                        lightsActive -> 0.30f
+                        dashLedActive -> 0.34f
+                        else -> 0.08f
+                    },
+                    0.38f
+                )
                 lightsActive -> 0.30f
                 dashLedActive -> 0.34f
                 else -> 0.08f
@@ -465,6 +512,51 @@ private fun Leaf3DScene(host: Leaf3DHost, interactionEnabled: Boolean = host.int
         currentRig.dashLed2Mats.forEach { it.setDashLedLit(led2Lit) }
         currentRig.dashLed3Mats.forEach { it.setDashLedLit(led3Lit) }
         renderInvalidator.requestRender()
+    }
+
+    LaunchedEffect(rig, host.turnSignalTrigger) {
+        val currentRig = rig ?: return@LaunchedEffect
+        val trigger = host.turnSignalTrigger ?: return@LaunchedEffect
+        if (trigger.id == lastPlayedTriggerId) return@LaunchedEffect
+        lastPlayedTriggerId = trigger.id
+        val anim = Animatable(0f)
+        try {
+            repeat(trigger.pattern.flashCount) { idx ->
+                anim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = trigger.pattern.riseMs,
+                        easing = LinearEasing
+                    )
+                ) {
+                    turnSignalIntensity = value
+                    applyTurnSignalMaterials(currentRig, value, isZe0)
+                    renderInvalidator.requestRender()
+                }
+                delay(trigger.pattern.onHoldMs)
+                anim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(
+                        durationMillis = trigger.pattern.fallMs,
+                        easing = FastOutSlowInEasing
+                    )
+                ) {
+                    turnSignalIntensity = value
+                    applyTurnSignalMaterials(currentRig, value, isZe0)
+                    renderInvalidator.requestRender()
+                }
+                if (idx < trigger.pattern.flashCount - 1 && trigger.pattern.gapMs > 0L) {
+                    delay(trigger.pattern.gapMs)
+                }
+            }
+        } finally {
+            turnSignalIntensity = 0f
+            applyTurnSignalMaterials(currentRig, 0f, isZe0)
+            renderInvalidator.requestRender()
+            if (host.turnSignalTrigger?.id == trigger.id) {
+                host.turnSignalTrigger = null
+            }
+        }
     }
 
     val chargeAnim = remember { Animatable(0f) }
@@ -612,6 +704,7 @@ private fun Leaf3DScene(host: Leaf3DHost, interactionEnabled: Boolean = host.int
                     if (state.lightsActive) {
                         HeadlightSpots(isZe0)
                     }
+                    TurnSignalSpots(isZe0, turnSignalIntensity)
                 }
             }
         }
@@ -685,6 +778,124 @@ private fun io.github.sceneview.SceneScope.HeadlightSpots(isZe0: Boolean) {
         color = Color(1.0f, 0.045f, 0.008f, 1.0f),
         apply = { falloff(0.38f); spotLightCone(0.40f, 1.05f) }
     )
+}
+
+@Composable
+private fun io.github.sceneview.SceneScope.TurnSignalSpots(isZe0: Boolean, intensity: Float) {
+    val t = if (intensity > 0.01f) intensity.coerceIn(0f, 1f) else 0f
+    val amber = Color(1.0f, 0.44f, 0.02f, 1.0f)
+    val frontSpotIntensity = (if (isZe0) 1_800f else 9_500f) * t
+    val sideIntensity = (if (isZe0) 650f else 3_800f) * t
+    val rearSpotIntensity = (if (isZe0) 4_500f else 12_000f) * t
+    LightNode(
+        type = LightManager.Type.SPOT,
+        intensity = frontSpotIntensity,
+        position = if (isZe0) Position(x = 0.70f, y = 0.94f, z = 1.65f)
+        else Position(x = 0.48f, y = 0.72f, z = 2.02f),
+        direction = if (isZe0) Direction(x = 0.22f, y = 0.05f, z = 0.97f)
+        else Direction(x = -0.10f, y = -0.35f, z = 0.93f),
+        color = amber,
+        apply = {
+            falloff(if (isZe0) 0.22f else 0.36f)
+            spotLightCone(if (isZe0) 0.35f else 0.45f, if (isZe0) 0.85f else 1.15f)
+        }
+    )
+    LightNode(
+        type = LightManager.Type.SPOT,
+        intensity = frontSpotIntensity,
+        position = if (isZe0) Position(x = -0.70f, y = 0.94f, z = 1.65f)
+        else Position(x = -0.48f, y = 0.72f, z = 2.02f),
+        direction = if (isZe0) Direction(x = -0.22f, y = 0.05f, z = 0.97f)
+        else Direction(x = 0.10f, y = -0.35f, z = 0.93f),
+        color = amber,
+        apply = {
+            falloff(if (isZe0) 0.22f else 0.36f)
+            spotLightCone(if (isZe0) 0.35f else 0.45f, if (isZe0) 0.85f else 1.15f)
+        }
+    )
+    LightNode(
+        type = LightManager.Type.POINT,
+        intensity = sideIntensity,
+        position = if (isZe0) Position(x = 0.95f, y = 0.80f, z = 0.92f)
+        else Position(x = 1.04f, y = 1.10f, z = 0.62f),
+        color = amber,
+        apply = { falloff(if (isZe0) 0.14f else 0.26f) }
+    )
+    LightNode(
+        type = LightManager.Type.POINT,
+        intensity = sideIntensity,
+        position = if (isZe0) Position(x = -0.95f, y = 0.80f, z = 0.92f)
+        else Position(x = -1.04f, y = 1.10f, z = 0.62f),
+        color = amber,
+        apply = { falloff(if (isZe0) 0.14f else 0.26f) }
+    )
+    LightNode(
+        type = LightManager.Type.SPOT,
+        intensity = rearSpotIntensity,
+        position = if (isZe0) Position(x = 0.70f, y = 0.94f, z = -2.02f)
+        else Position(x = 0.78f, y = 1.01f, z = -2.02f),
+        direction = if (isZe0) Direction(x = 0.24f, y = -0.28f, z = -0.93f)
+        else Direction(x = 0.28f, y = -0.25f, z = -0.93f),
+        color = amber,
+        apply = { falloff(0.42f); spotLightCone(0.48f, 1.20f) }
+    )
+    LightNode(
+        type = LightManager.Type.SPOT,
+        intensity = rearSpotIntensity,
+        position = if (isZe0) Position(x = -0.70f, y = 0.94f, z = -2.02f)
+        else Position(x = -0.78f, y = 1.01f, z = -2.02f),
+        direction = if (isZe0) Direction(x = -0.24f, y = -0.28f, z = -0.93f)
+        else Direction(x = -0.28f, y = -0.25f, z = -0.93f),
+        color = amber,
+        apply = { falloff(0.42f); spotLightCone(0.48f, 1.20f) }
+    )
+}
+
+private fun lerpRgba(a: FloatArray, b: FloatArray, t: Float): FloatArray = floatArrayOf(
+    lerp(a[0], b[0], t),
+    lerp(a[1], b[1], t),
+    lerp(a[2], b[2], t),
+    lerp(a[3], b[3], t)
+)
+
+private fun applyTurnSignalMaterials(rig: Ze1RigHandles, intensity: Float, isZe0: Boolean) {
+    val t = intensity.coerceIn(0f, 1f)
+    val amberRest = if (isZe0) floatArrayOf(0.88f, 0.32f, 0.020f, 1f)
+    else floatArrayOf(0.84f, 0.34f, 0.025f, 1f)
+    val amberLit = floatArrayOf(1f, 0.58f, 0.05f, 1f)
+    val amberBase = lerpRgba(amberRest, amberLit, t)
+    rig.turnSignalAmberMats.forEach {
+        it.setBaseColorRgba(amberBase)
+        if (t > 0.001f) it.setEmissiveHdr(1f, 0.40f, 0.015f, 42f * t)
+        else it.setEmissiveHdr(0f, 0f, 0f, 1f)
+    }
+
+    val chromeRest = floatArrayOf(0.94f, 0.96f, 0.98f, 1f)
+    val chromeLit = floatArrayOf(1f, 0.56f, 0.04f, 1f)
+    val chromeBase = lerpRgba(chromeRest, chromeLit, t)
+    rig.turnSignalChromeMats.forEach {
+        it.setBaseColorRgba(chromeBase)
+        if (t > 0.001f) it.setEmissiveHdr(1f, 0.40f, 0.015f, 34f * t)
+        else it.setEmissiveHdr(0f, 0f, 0f, 1f)
+    }
+
+    val lensRest = floatArrayOf(0.85f, 0.90f, 0.96f, 0.06f)
+    val lensLit = floatArrayOf(1f, 0.52f, 0.04f, 0.85f)
+    val lensBase = lerpRgba(lensRest, lensLit, t)
+    rig.turnSignalLensMats.forEach {
+        it.setBaseColorRgba(lensBase)
+        if (t > 0.001f) it.setEmissiveHdr(1f, 0.40f, 0.015f, 34f * t)
+        else it.setEmissiveHdr(0f, 0f, 0f, 1f)
+    }
+
+    val rearLensRest = floatArrayOf(0.90f, 0.93f, 0.96f, 0.22f)
+    val rearLensLit = floatArrayOf(1f, 0.50f, 0.03f, 0.80f)
+    val rearLensBase = lerpRgba(rearLensRest, rearLensLit, t)
+    rig.turnSignalRearLensMats.forEach {
+        it.setBaseColorRgba(rearLensBase)
+        if (t > 0.001f) it.setEmissiveHdr(1f, 0.40f, 0.015f, 30f * t)
+        else it.setEmissiveHdr(0f, 0f, 0f, 1f)
+    }
 }
 
 private fun applyLampMaterials(rig: Ze1RigHandles, lightsActive: Boolean, isZe0: Boolean) {
@@ -837,7 +1048,11 @@ private data class Ze1RigHandles(
     val bayLedMats: List<MaterialInstance>,
     val dashLed1Mats: List<MaterialInstance>,
     val dashLed2Mats: List<MaterialInstance>,
-    val dashLed3Mats: List<MaterialInstance>
+    val dashLed3Mats: List<MaterialInstance>,
+    val turnSignalAmberMats: List<MaterialInstance>,
+    val turnSignalChromeMats: List<MaterialInstance>,
+    val turnSignalLensMats: List<MaterialInstance>,
+    val turnSignalRearLensMats: List<MaterialInstance>
 )
 
 private data class DashLedStates(
@@ -928,7 +1143,11 @@ private fun extractRigHandles(modelNode: ModelNode): Ze1RigHandles {
         bayLedMats = matsNamed("ChargeBay_LED"),
         dashLed1Mats = matsNamed("DashLED_1"),
         dashLed2Mats = matsNamed("DashLED_2"),
-        dashLed3Mats = matsNamed("DashLED_3")
+        dashLed3Mats = matsNamed("DashLED_3"),
+        turnSignalAmberMats = matsNamed("TurnSignal_Amber"),
+        turnSignalChromeMats = matsNamed("TurnSignal_Chrome"),
+        turnSignalLensMats = matsNamed("TurnSignal_Lens"),
+        turnSignalRearLensMats = matsNamed("TurnSignal_RearLens")
     )
 }
 
