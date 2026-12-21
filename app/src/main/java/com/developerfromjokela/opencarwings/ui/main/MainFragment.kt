@@ -49,6 +49,7 @@ import com.developerfromjokela.opencarwings.R
 import com.developerfromjokela.opencarwings.databinding.FragmentMainBinding
 import com.developerfromjokela.opencarwings.ui.elements.Leaf3DCarState
 import com.developerfromjokela.opencarwings.ui.elements.Leaf3DPose
+import com.developerfromjokela.opencarwings.ui.elements.resolveTurnSignalPatternForAlert
 import com.developerfromjokela.opencarwings.ui.elements.quickactions.adapters.QuickActionsAdapter
 import com.developerfromjokela.opencarwings.ui.main.evinfo.EVInfoFragment.Companion.ARG_EVINFO
 import com.developerfromjokela.opencarwings.ui.main.health.HealthFragment.Companion.ARG_COLOR
@@ -535,6 +536,11 @@ class MainFragment : Fragment() {
                     }
                 }
                 is WSClientEvent.Alert -> {
+                    val activeCar = viewModel.uiState.value?.car
+                    val isActiveCarAlert = activeCar != null && (
+                        (it.alert.car?.id != null && it.alert.car.id == activeCar.id) ||
+                        (it.alert.car?.vin != null && it.alert.car.vin == activeCar.vin)
+                    )
                     val list: MutableList<AlertHistory> = viewModel.notificationsState.value?.toMutableList() ?: mutableListOf()
                     if (it.alert.car?.id == viewModel.uiState.value?.car?.id) {
                         list.add(0, AlertHistory(
@@ -547,6 +553,11 @@ class MainFragment : Fragment() {
                         ))
                     }
                     viewModel.notificationsState.value = list
+                    if (isActiveCarAlert && activeCar != null && resolveVehicle3DModel(activeCar).assetPath != null) {
+                        resolveTurnSignalPatternForAlert(it.alert.type)?.let { pattern ->
+                            (requireActivity() as MainActivity).leaf3DHost.flashHazards(pattern)
+                        }
+                    }
                     showTopSnackAlert(if (it.alert.car != null) "${it.alert.car.nickname ?: it.alert.car.vin}: ${it.alert.typeDisplay}" else it.alert.typeDisplay, it.alert.additionalData)
                 }
                 is WSClientEvent.ServerAck -> Log.d("MainActivity", "Server acknowledged")
